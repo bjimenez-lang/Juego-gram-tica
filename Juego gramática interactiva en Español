@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Maestro de las Palabras - Juego de Gramática</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4338ca;
+            --success: #10b981;
+            --error: #ef4444;
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        header {
+            background: var(--card);
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #334155;
+            z-index: 10;
+        }
+
+        .hud-item {
+            background: #334155;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            text-align: center;
+            min-width: 80px;
+        }
+
+        .hud-value {
+            display: block;
+            font-size: 1.1rem;
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .hud-label {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            color: #94a3b8;
+        }
+
+        #game-viewport {
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            display: flex;
+            align-items: center;
+        }
+
+        .sentence-stream {
+            position: absolute;
+            display: flex;
+            gap: 15px;
+            white-space: nowrap;
+            padding: 20px;
+            will-change: transform;
+        }
+
+        .word-token {
+            background: rgba(255, 255, 255, 0.07);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            padding: 14px 22px;
+            border-radius: 14px;
+            font-size: 1.6rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.2s, border-color 0.2s;
+            user-select: none;
+            color: #fff;
+        }
+
+        .word-token:hover {
+            background: rgba(99, 102, 241, 0.25);
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .word-token.selected {
+            background: var(--primary);
+            border-color: white;
+            box-shadow: 0 0 25px rgba(99, 102, 241, 0.6);
+            transform: scale(1.1) translateY(-5px);
+        }
+
+        .word-token.solved {
+            background: var(--success);
+            border-color: #059669;
+            opacity: 0.6;
+            pointer-events: none;
+            transform: scale(0.95);
+        }
+
+        #grammar-panel {
+            background: var(--card);
+            padding: 1.2rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 10px;
+            border-top: 2px solid #334155;
+        }
+
+        .btn-grammar {
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            background: #334155;
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            box-shadow: 0 4px 0 #1e293b;
+        }
+
+        .btn-grammar:hover:not(:disabled) {
+            background: var(--primary);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 var(--primary-dark);
+        }
+
+        .btn-grammar:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 var(--primary-dark);
+        }
+
+        .btn-grammar.hidden { display: none; }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.98);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 24px;
+            width: 90%;
+            max-width: 500px;
+            text-align: center;
+            border: 1px solid #334155;
+        }
+
+        .level-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .level-card {
+            padding: 12px;
+            background: #334155;
+            border: 2px solid transparent;
+            border-radius: 12px;
+            color: white;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .level-card.active {
+            border-color: var(--primary);
+            background: var(--primary-dark);
+        }
+
+        .toast {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: 700;
+            z-index: 2000;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .toast.visible { opacity: 1; }
+
+        .progress-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: rgba(51, 65, 85, 0.5);
+        }
+
+        #progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--primary);
+            transition: width 0.3s ease;
+        }
+
+        footer {
+            background: var(--card);
+            text-align: center;
+            padding: 5px;
+            font-size: 0.7rem;
+            color: #64748b;
+        }
+
+        @media (max-width: 600px) {
+            .word-token { font-size: 1.2rem; padding: 10px 15px; }
+            #grammar-panel { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h2 style="font-weight: 900; letter-spacing: -1px; font-size: 1.2rem;">MAESTRO <span style="color: var(--primary);">GRAMATICAL</span></h2>
+        <div style="display: flex; gap: 8px;">
+            <div class="hud-item">
+                <span class="hud-label">Niv.</span>
+                <span id="ui-level" class="hud-value">1</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Pts.</span>
+                <span id="ui-score" class="hud-value">0</span>
+            </div>
+            <div class="hud-item">
+                <span class="hud-label">Frase</span>
+                <span id="ui-count" class="hud-value">1/10</span>
+            </div>
+        </div>
+    </header>
+
+    <div id="game-viewport">
+        <div class="progress-container"><div id="progress-bar"></div></div>
+        <div id="toast" class="toast"></div>
+        <div id="sentence-container" class="sentence-stream"></div>
+    </div>
+
+    <div id="grammar-panel">
+        <button class="btn-grammar" data-type="sujeto">Sujeto</button>
+        <button class="btn-grammar" data-type="predicado">Predicado</button>
+        <button class="btn-grammar" data-type="cd">C. Directo</button>
+        <button class="btn-grammar" data-type="ci">C. Indirecto</button>
+        <button class="btn-grammar" data-type="atributo">Atributo</button>
+        <button class="btn-grammar" data-type="cagente">C. Agente</button>
+        <button class="btn-grammar" data-type="cc">C. Circunstancial</button>
+    </div>
+
+    <footer>
+        Recurso Educativo de Lengua y Literatura - 2024
+    </footer>
+
+    <div id="menu-overlay" class="overlay">
+        <div class="modal">
+            <h1 style="font-size: 1.8rem; margin-bottom: 5px;">¡BIENVENIDO!</h1>
+            <p style="color: #94a3b8; margin-bottom: 20px; font-size: 0.9rem;">Selecciona el nivel de análisis sintáctico.</p>
+            
+            <div class="level-grid" id="level-btns">
+                <button class="level-card active" data-lvl="1">1</button>
+                <button class="level-card" data-lvl="2">2</button>
+                <button class="level-card" data-lvl="3">3</button>
+                <button class="level-card" data-lvl="4">4</button>
+                <button class="level-card" data-lvl="5">5</button>
+            </div>
+
+            <div id="level-desc" style="background: rgba(99, 102, 241, 0.1); padding: 12px; border-radius: 10px; margin-bottom: 25px; font-size: 0.85rem; font-weight: 600; color: var(--primary);">
+                Nivel 1: Sujeto y Predicado (Velocidad normal)
+            </div>
+
+            <button id="btn-play" class="btn-grammar" style="width: 100%; background: var(--primary); font-size: 1.2rem; padding: 15px; box-shadow: 0 4px 0 var(--primary-dark);">EMPEZAR JUEGO</button>
+        </div>
+    </div>
+
+    <script>
+        // Oraciones reales para cada nivel
+        const levels = {
+            1: [
+                { words: [{t:"Mi tía", type:"sujeto"}, {t:"hizo un bizcocho", type:"predicado"}] },
+                { words: [{t:"El camión", type:"sujeto"}, {t:"bloqueó la calle", type:"predicado"}] },
+                { words: [{t:"Tus primos", type:"sujeto"}, {t:"vienen mañana", type:"predicado"}] },
+                { words: [{t:"La película", type:"sujeto"}, {t:"fue muy aburrida", type:"predicado"}] },
+                { words: [{t:"Ellas", type:"sujeto"}, {t:"están en el parque", type:"predicado"}] },
+                { words: [{t:"El ordenador", type:"sujeto"}, {t:"no funciona bien", type:"predicado"}] },
+                { words: [{t:"Varios vecinos", type:"sujeto"}, {t:"se quejaron", type:"predicado"}] },
+                { words: [{t:"El agua", type:"sujeto"}, {t:"está muy fría", type:"predicado"}] },
+                { words: [{t:"La lluvia", type:"sujeto"}, {t:"mojó la ropa", type:"predicado"}] },
+                { words: [{t:"Tú", type:"sujeto"}, {t:"comiste demasiado", type:"predicado"}] }
+            ],
+            2: [
+                { words: [{t:"Ana", type:"sujeto"}, {t:"envió", type:"predicado"}, {t:"un paquete", type:"cd"}, {t:"a su hermano", type:"ci"}] },
+                { words: [{t:"El abuelo", type:"sujeto"}, {t:"lee", type:"predicado"}, {t:"cuentos", type:"cd"}, {t:"a los niños", type:"ci"}] },
+                { words: [{t:"Nosotros", type:"sujeto"}, {t:"pedimos", type:"predicado"}, {t:"la cuenta", type:"cd"}, {t:"al camarero", type:"ci"}] },
+                { words: [{t:"Mi madre", type:"sujeto"}, {t:"dio", type:"predicado"}, {t:"un beso", type:"cd"}, {t:"a papá", type:"ci"}] },
+                { words: [{t:"Tú", type:"sujeto"}, {t:"compraste", type:"predicado"}, {t:"flores", type:"cd"}, {t:"para ella", type:"ci"}] },
+                { words: [{t:"El músico", type:"sujeto"}, {t:"dedicó", type:"predicado"}, {t:"la canción", type:"cd"}, {t:"a su novia", type:"ci"}] },
+                { words: [{t:"La maestra", type:"sujeto"}, {t:"explicó", type:"predicado"}, {t:"el ejercicio", type:"cd"}, {t:"al alumno", type:"ci"}] },
+                { words: [{t:"Ellos", type:"sujeto"}, {t:"ofrecieron", type:"predicado"}, {t:"ayuda", type:"cd"}, {t:"a los vecinos", type:"ci"}] },
+                { words: [{t:"El perro", type:"sujeto"}, {t:"trajo", type:"predicado"}, {t:"la pelota", type:"cd"}, {t:"a su dueño", type:"ci"}] },
+                { words: [{t:"Ella", type:"sujeto"}, {t:"entregó", type:"predicado"}, {t:"las llaves", type:"cd"}, {t:"al portero", type:"ci"}] }
+            ],
+            3: [
+                { words: [{t:"El volcán", type:"sujeto"}, {t:"está", type:"predicado"}, {t:"activo", type:"atributo"}, {t:"desde el lunes", type:"cc"}] },
+                { words: [{t:"Mi prima", type:"sujeto"}, {t:"llegará", type:"predicado"}, {t:"a la estación", type:"cc"}, {t:"muy pronto", type:"cc"}] },
+                { words: [{t:"El clima", type:"sujeto"}, {t:"parece", type:"predicado"}, {t:"agradable", type:"atributo"}, {t:"en la costa", type:"cc"}] },
+                { words: [{t:"Los niños", type:"sujeto"}, {t:"juegan", type:"predicado"}, {t:"alegremente", type:"cc"}, {t:"en el patio", type:"cc"}] },
+                { words: [{t:"Nosotros", type:"sujeto"}, {t:"estudiamos", type:"predicado"}, {t:"en casa", type:"cc"}, {t:"por la tarde", type:"cc"}] },
+                { words: [{t:"El jefe", type:"sujeto"}, {t:"se siente", type:"predicado"}, {t:"orgulloso", type:"atributo"}] },
+                { words: [{t:"La tarta", type:"sujeto"}, {t:"sabe", type:"predicado"}, {t:"estupenda", type:"atributo"}] },
+                { words: [{t:"Mañana", type:"cc"}, {t:"nosotros", type:"sujeto"}, {t:"iremos", type:"predicado"}, {t:"a la montaña", type:"cc"}] },
+                { words: [{t:"Ella", type:"sujeto"}, {t:"está", type:"predicado"}, {t:"feliz", type:"atributo"}] },
+                { words: [{t:"Tú", type:"sujeto"}, {t:"vives", type:"predicado"}, {t:"muy lejos", type:"cc"}] }
+            ],
+            4: [
+                { words: [{t:"El fuego", type:"sujeto"}, {t:"fue sofocado", type:"predicado"}, {t:"por los bomberos", type:"cagente"}] },
+                { words: [{t:"La decisión", type:"sujeto"}, {t:"será tomada", type:"predicado"}, {t:"por la junta", type:"cagente"}] },
+                { words: [{t:"El pastel", type:"sujeto"}, {t:"fue devorado", type:"predicado"}, {t:"por los invitados", type:"cagente"}] },
+                { words: [{t:"Esa canción", type:"sujeto"}, {t:"ha sido escrita", type:"predicado"}, {t:"por un poeta", type:"cagente"}] },
+                { words: [{t:"El premio", type:"sujeto"}, {t:"fue recogido", type:"predicado"}, {t:"por su hijo", type:"cagente"}] },
+                { words: [{t:"El culpable", type:"sujeto"}, {t:"fue atrapado", type:"predicado"}, {t:"por la policía", type:"cagente"}] },
+                { words: [{t:"La casa", type:"sujeto"}, {t:"fue diseñada", type:"predicado"}, {t:"por mi padre", type:"cagente"}] },
+                { words: [{t:"Los planos", type:"sujeto"}, {t:"fueron robados", type:"predicado"}, {t:"por el espía", type:"cagente"}] },
+                { words: [{t:"El árbol", type:"sujeto"}, {t:"fue derribado", type:"predicado"}, {t:"por la tormenta", type:"cagente"}] },
+                { words: [{t:"La carta", type:"sujeto"}, {t:"fue leída", type:"predicado"}, {t:"por el director", type:"cagente"}] }
+            ],
+            5: [
+                { words: [{t:"El arqueólogo", type:"sujeto"}, {t:"limpió", type:"predicado"}, {t:"los restos", type:"cd"}, {t:"con cuidado", type:"cc"}] },
+                { words: [{t:"El jarrón", type:"sujeto"}, {t:"fue arreglado", type:"predicado"}, {t:"por el experto", type:"cagente"}, {t:"ayer", type:"cc"}] },
+                { words: [{t:"La herida", type:"sujeto"}, {t:"parecía", type:"predicado"}, {t:"grave", type:"atributo"}, {t:"esta mañana", type:"cc"}] },
+                { words: [{t:"Nosotros", type:"sujeto"}, {t:"ofrecimos", type:"predicado"}, {t:"una beca", type:"cd"}, {t:"a Carlos", type:"ci"}] },
+                { words: [{t:"La cena", type:"sujeto"}, {t:"fue preparada", type:"predicado"}, {t:"por el chef", type:"cagente"}, {t:"con esmero", type:"cc"}] },
+                { words: [{t:"El portero", type:"sujeto"}, {t:"entregó", type:"predicado"}, {t:"las llaves", type:"cd"}, {t:"al inquilino", type:"ci"}] },
+                { words: [{t:"Tú", type:"sujeto"}, {t:"eres", type:"predicado"}, {t:"el mejor", type:"atributo"}] },
+                { words: [{t:"Mi abuela", type:"sujeto"}, {t:"tejió", type:"predicado"}, {t:"una manta", type:"cd"}, {t:"para mí", type:"ci"}] },
+                { words: [{t:"Ellos", type:"sujeto"}, {t:"venden", type:"predicado"}, {t:"fruta", type:"cd"}, {t:"en el mercado", type:"cc"}] },
+                { words: [{t:"El examen", type:"sujeto"}, {t:"fue corregido", type:"predicado"}, {t:"por el tutor", type:"cagente"}] }
+            ]
+        };
+
+        let currentLevel = 1;
+        let score = 0;
+        let sentenceIdx = 0;
+        let isPlaying = false;
+        let speed = 2;
+        let posX = 0;
+        let currentSelection = null;
+        let solvedCount = 0;
+        let animId = null;
+
+        const container = document.getElementById('sentence-container');
+        const uiScore = document.getElementById('ui-score');
+        const uiLevel = document.getElementById('ui-level');
+        const uiCount = document.getElementById('ui-count');
+        const progressBar = document.getElementById('progress-bar');
+        const toast = document.getElementById('toast');
+
+        // Menú y selección de nivel
+        document.getElementById('level-btns').addEventListener('click', (e) => {
+            if(e.target.classList.contains('level-card')) {
+                document.querySelectorAll('.level-card').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                currentLevel = parseInt(e.target.dataset.lvl);
+                const descs = ["", "Nivel 1: Sujeto y Predicado (Velocidad normal)", "Nivel 2: C. Directo e Indirecto", "Nivel 3: Atributos y Circunstanciales (Más lento)", "Nivel 4: C. Agente (Más lento)", "Nivel 5: Análisis Mixto"];
+                document.getElementById('level-desc').textContent = descs[currentLevel];
+            }
+        });
+
+        document.getElementById('btn-play').addEventListener('click', () => {
+            document.getElementById('menu-overlay').style.display = 'none';
+            startLevel();
+        });
+
+        function startLevel() {
+            sentenceIdx = 0;
+            score = 0;
+            isPlaying = true;
+            uiLevel.textContent = currentLevel;
+            uiScore.textContent = score;
+            
+            // Ajuste de velocidad según lo solicitado
+            if (currentLevel < 3) speed = 2.4; 
+            else if (currentLevel < 5) speed = 1.4; // Nivel 3 y 4 más lentos
+            else speed = 1.8;
+
+            updatePanel();
+            spawn();
+            if(!animId) gameLoop();
+        }
+
+        function updatePanel() {
+            const btns = document.querySelectorAll('.btn-grammar');
+            btns.forEach(btn => {
+                const type = btn.dataset.type;
+                if(currentLevel === 1) btn.classList.toggle('hidden', !['sujeto', 'predicado'].includes(type));
+                else if(currentLevel === 2) btn.classList.toggle('hidden', !['sujeto', 'predicado', 'cd', 'ci'].includes(type));
+                else if(currentLevel === 3) btn.classList.toggle('hidden', !['sujeto', 'predicado', 'cd', 'ci', 'atributo', 'cc'].includes(type));
+                else btn.classList.remove('hidden');
+            });
+        }
+
+        function spawn() {
+            if (sentenceIdx >= 10) {
+                isPlaying = false;
+                document.getElementById('menu-overlay').style.display = 'flex';
+                document.getElementById('level-desc').innerHTML = `<span style="color:var(--success)">¡Nivel completado! Puntos: ${score}</span>`;
+                return;
+            }
+            container.innerHTML = '';
+            const data = levels[currentLevel][sentenceIdx];
+            solvedCount = 0;
+            uiCount.textContent = `${sentenceIdx + 1}/10`;
+            progressBar.style.width = `${(sentenceIdx / 10) * 100}%`;
+
+            data.words.forEach(w => {
+                const div = document.createElement('div');
+                div.className = 'word-token';
+                div.textContent = w.t;
+                div.dataset.type = w.type;
+                div.onclick = (e) => {
+                    e.stopPropagation();
+                    if(!isPlaying) return;
+                    document.querySelectorAll('.word-token').forEach(t => t.classList.remove('selected'));
+                    currentSelection = div;
+                    div.classList.add('selected');
+                };
+                container.appendChild(div);
+            });
+            posX = window.innerWidth;
+            container.style.transform = `translateX(${posX}px)`;
+        }
+
+        document.querySelectorAll('.btn-grammar').forEach(btn => {
+            btn.onclick = () => {
+                if (!currentSelection || !isPlaying) return;
+                if (btn.dataset.type === currentSelection.dataset.type) {
+                    score += 20;
+                    currentSelection.classList.replace('selected', 'solved');
+                    currentSelection = null;
+                    solvedCount++;
+                    if (solvedCount === levels[currentLevel][sentenceIdx].words.length) {
+                        sentenceIdx++;
+                        setTimeout(spawn, 300);
+                    }
+                } else {
+                    score = Math.max(0, score - 5);
+                    showToast("¡Incorrecto!", "var(--error)");
+                    currentSelection.classList.remove('selected');
+                    currentSelection = null;
+                }
+                uiScore.textContent = score;
+            };
+        });
+
+        function showToast(m, c) {
+            toast.textContent = m;
+            toast.style.backgroundColor = c;
+            toast.classList.add('visible');
+            setTimeout(() => toast.classList.remove('visible'), 1000);
+        }
+
+        function gameLoop() {
+            if (isPlaying) {
+                posX -= speed;
+                container.style.transform = `translateX(${posX}px)`;
+                if (posX < -container.offsetWidth - 50) {
+                    sentenceIdx++;
+                    spawn();
+                }
+            }
+            animId = requestAnimationFrame(gameLoop);
+        }
+    </script>
+</body>
+</html>
